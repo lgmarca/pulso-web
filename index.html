@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Pulso">
+<meta name="theme-color" content="#06141B">
+<meta name="robots" content="noindex">
+<link rel="apple-touch-icon" href="icone.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Pulso</title>
+<!-- Pulso web (20/12/2026): o mesmo app das telas Swift (Telas.swift, Tema.swift), como página.
+     Só lê o pulso.json do gist; canais e "Ler agora" ficam com o Claude no PC (decisão do Lucas). -->
+<style>
+/* 60/30/10 da paleta do Lucas. Escuro: 60 azul-marinho, 30 cinzas claros, 10 coral. Claro: 60 gelo/branco, 30 azul-marinho, 10 coral escuro. */
+:root{--acao:#ff4d2e;--fundo:#06141B;--cartao:#11212D;--elevado:#253745;--linha:#4A5C6A;--sub:#9BA8AB;--texto:#CCD0CF;--ok:#30d158;--espera:#ffb340;
+ --fb:#4f8cff;--tt:#3ee0d0;--yt:#ff4d6d;--kw:#ffa23a;--ig:#c77dff;--m:20px;--r:22px;color-scheme:dark}
+@media (prefers-color-scheme:light){:root:not([data-tema=escuro]){--acao:#cf3517;--fundo:#EDEFEF;--cartao:#fff;--elevado:#DCE1E1;--linha:#9BA8AB;--sub:#4A5C6A;--texto:#11212D;--ok:#1c8f3f;--espera:#b86e00;
+ --fb:#2f6fe0;--tt:#0d9488;--yt:#d92b4b;--kw:#c96a06;--ig:#9346d0;color-scheme:light}}
+:root[data-tema=claro]{--acao:#cf3517;--fundo:#EDEFEF;--cartao:#fff;--elevado:#DCE1E1;--linha:#9BA8AB;--sub:#4A5C6A;--texto:#11212D;--ok:#1c8f3f;--espera:#b86e00;
+ --fb:#2f6fe0;--tt:#0d9488;--yt:#d92b4b;--kw:#c96a06;--ig:#9346d0;color-scheme:light}
+/* cartões com capa ficam escuros nos dois temas */
+.escuro{--fundo:#06141B;--cartao:#11212D;--elevado:#253745;--linha:#4A5C6A;--sub:#9BA8AB;--texto:#CCD0CF;--espera:#ffb340;--ok:#30d158;color:#fff}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--fundo);color:var(--texto);font:17px/1.35 -apple-system,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{min-height:100dvh;overscroll-behavior-y:none}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.largo{font-stretch:125%;font-weight:800;letter-spacing:-.01em}
+.num{font-stretch:125%;font-weight:900;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1}
+.sub{color:var(--sub)}.pe{font-size:13px}.leg{font-size:12px}
+.tela{display:none;padding-bottom:calc(96px + env(safe-area-inset-bottom))}.tela.on{display:block}
+.camada{position:fixed;inset:0;z-index:20;overflow-y:auto;background:var(--fundo);display:none;-webkit-overflow-scrolling:touch;padding-bottom:40px}
+.camada.on{display:block}
+.topo{padding:calc(env(safe-area-inset-top) + 14px) var(--m) 6px;font-size:34px}
+/* banner com capa, paralaxe e Ken Burns */
+.banner{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:0 var(--m) 6px}
+.banner .img{position:absolute;inset:0;will-change:transform}
+.banner .img img,.capa img{width:100%;height:100%;object-fit:cover;display:block}
+.banner .img img{animation:ken 32s ease-in-out infinite alternate}
+@keyframes ken{to{transform:scale(1.09)}}
+.banner::after{content:"";position:absolute;inset:0;background:linear-gradient(var(--fundo) -40%,transparent 20%,transparent 42%,color-mix(in srgb,var(--fundo) 88%,transparent) 80%,var(--fundo));pointer-events:none}
+.banner>.pe-banner{position:relative;z-index:1;display:flex;flex-direction:column;gap:10px}
+.titulo-cartaz{font-size:32px;line-height:1.08;text-shadow:0 4px 12px rgba(0,0,0,.4)}
+.malha{position:absolute;inset:0;background:radial-gradient(60% 50% at var(--x,50%) var(--y,50%),color-mix(in srgb,var(--d,var(--linha)) 60%,transparent),transparent),linear-gradient(135deg,var(--fundo),var(--cartao) 40%,var(--elevado));animation:malha 14s ease-in-out infinite alternate}
+@keyframes malha{0%{--x:35%;--y:40%}100%{--x:65%;--y:60%}}
+@property --x{syntax:"<percentage>";inherits:false;initial-value:50%}
+@property --y{syntax:"<percentage>";inherits:false;initial-value:50%}
+.semcapa{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(135deg,var(--elevado),var(--cartao),var(--fundo));color:color-mix(in srgb,var(--linha) 80%,transparent);font-size:40px}
+.capa{position:absolute;inset:0}
+.capa img{position:absolute;inset:0;opacity:0;transition:opacity .35s}.capa img.ok{opacity:1}
+/* botões: afundam no toque */
+.aperta{transition:transform .3s cubic-bezier(.3,1.5,.5,1),filter .2s}
+.aperta:active{transform:scale(.95);filter:brightness(.94);transition:transform .08s}
+.btn{display:inline-flex;align-items:center;gap:8px;background:var(--acao);color:#fff;font-weight:600;height:48px;padding:0 20px;border-radius:99px;box-shadow:0 6px 14px color-mix(in srgb,var(--acao) 45%,transparent)}
+.secao{display:flex;justify-content:space-between;align-items:baseline;padding:32px var(--m) 12px;font-size:20px}
+.secao span{font-size:15px}
+.cartao{background:var(--cartao);border-radius:var(--r)}
+.trilho{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:0 var(--m);scrollbar-width:none;scroll-padding:0 var(--m)}
+.trilho::-webkit-scrollbar{display:none}.trilho>*{scroll-snap-align:start;flex:none}
+.ficha{width:140px;padding:14px;border-radius:20px;background:var(--cartao);display:flex;flex-direction:column;gap:10px}
+.selo{display:grid;place-items:center;border-radius:30%;background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:inset 0 0 0 .5px color-mix(in srgb,var(--c) 30%,transparent);flex:none}
+.glifo{fill:none;stroke:var(--c);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.glifo .ch{fill:var(--c);stroke:none}
+.ganho{font-size:12px;font-weight:600}
+.faixa{display:flex;gap:12px;padding:14px;border-radius:18px;background:var(--cartao);margin:12px var(--m) 0;font-size:15px}
+.faixa b{display:block}.faixa i{font-style:normal;color:var(--espera);font-size:20px}
+.grafico{margin:0 var(--m);padding:16px;height:202px;display:flex;align-items:flex-end;gap:6px}
+.grafico div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.grafico i{display:block;width:100%;border-radius:6px;background:linear-gradient(var(--elevado),color-mix(in srgb,var(--elevado) 70%,var(--fundo)));height:0;transition:height .9s cubic-bezier(.3,1.3,.5,1)}
+.grafico div:last-child i{background:linear-gradient(var(--texto),color-mix(in srgb,var(--texto) 70%,var(--fundo)))}
+.grafico b{font-size:11px;font-stretch:125%}.grafico small{font-size:12px;color:var(--sub)}
+.cartaz{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:9/16;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08)}
+.cartaz::after,.ladrilho::after,.bproj::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 50%,rgba(0,0,0,.85))}
+.cartaz .tx,.ladrilho .tx,.bproj .tx{position:absolute;left:0;right:0;bottom:0;z-index:1;padding:10px;color:#fff}
+.cartaz .tx b{font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.v{font-size:12px;font-weight:800;font-stretch:125%;color:#CCD0CF}
+.lista>div{display:flex;align-items:center;gap:12px;padding:11px 14px}
+.lista>div+div{border-top:.5px solid color-mix(in srgb,var(--linha) 40%,transparent);margin-left:0}
+.lista .t{flex:1;min-width:0}.lista .t b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.quando{color:var(--espera);font-weight:500;font-size:15px;font-stretch:115%}
+.bproj{position:relative;display:block;height:190px;border-radius:26px;overflow:hidden;margin:0 var(--m) 12px}
+.bproj .tx{display:flex;align-items:flex-end;justify-content:space-between;padding:18px}
+.bproj .tx b{font-size:22px;display:block}
+.redinhas{display:flex}.redinhas span{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.18);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);margin-left:-6px}
+.vivo{display:flex;justify-content:center;align-items:center;gap:8px;padding:36px 0;font-size:13px;color:var(--sub)}
+.ponto{width:8px;height:8px;border-radius:50%;background:var(--c);position:relative}
+.ponto::after{content:"";position:absolute;inset:0;border-radius:50%;background:var(--c);animation:pulsa 1.6s ease-out infinite}
+@keyframes pulsa{to{transform:scale(2.4);opacity:0}}
+.grade{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:0 12px}
+.ladrilho{position:relative;aspect-ratio:9/16;border-radius:12px;overflow:hidden;display:block}
+.ladrilho .tx{padding:8px}.pts{display:flex;gap:3px;margin-bottom:5px}.pts i{width:6px;height:6px;border-radius:50%}
+.seg{display:flex;margin:0 var(--m);padding:2px;border-radius:9px;background:var(--elevado)}
+.seg button{flex:1;height:32px;border-radius:7px;font-size:13px;font-weight:600}.seg button.on{background:var(--cartao);box-shadow:0 2px 6px rgba(0,0,0,.15)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:0 var(--m);scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chips button{height:44px;flex:none}.chips span{display:block;padding:0 14px;height:36px;line-height:36px;border-radius:99px;background:var(--cartao);font-weight:600;font-size:15px;transition:background .3s,color .3s}
+.chips .on span{background:var(--texto);color:var(--fundo)}
+.legenda{display:flex;gap:14px;padding:20px var(--m);font-size:12px;color:var(--sub)}.legenda i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px}
+.barra{height:6px;border-radius:9px;background:var(--elevado);overflow:hidden}.barra i{display:block;height:100%;border-radius:9px;background:var(--c);width:0;transition:width 1s cubic-bezier(.3,1.2,.5,1)}
+.meta{display:flex;gap:14px;padding:14px;border-radius:20px;background:var(--cartao);margin:0 var(--m) 10px}
+.meta .t{flex:1;display:flex;flex-direction:column;gap:6px}.meta .l{display:flex;justify-content:space-between;font-size:15px;font-weight:600}
+.aneis{display:flex;flex-direction:column;align-items:center;gap:22px;padding:24px 12px;margin:0 var(--m)}
+.aneis svg circle{fill:none;stroke-linecap:round;transition:stroke-dashoffset 1.3s cubic-bezier(.3,1.15,.5,1)}
+.aneis .lg{display:flex;width:100%}.aneis .lg div{flex:1;text-align:center;display:flex;flex-direction:column;align-items:center;gap:4px}
+.pilula{font-size:12px;font-weight:600;padding:4px 9px;border-radius:99px;color:var(--c);background:color-mix(in srgb,var(--c) 14%,transparent)}
+.rv{padding:16px;border-radius:20px;background:var(--cartao);margin:0 var(--m) 10px}
+.rv .l{display:flex;align-items:center;gap:12px}.rv .l .t{flex:1}
+.voltar{position:fixed;z-index:30;top:calc(env(safe-area-inset-top) + 8px);left:12px;width:40px;height:40px;border-radius:50%;display:none;place-items:center;background:rgba(6,20,27,.45);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);color:#fff;font-size:22px}
+.voltar.on{display:grid}
+.ajustes .grupo{margin:0 var(--m) 8px;border-radius:12px;background:var(--cartao);overflow:hidden}
+.ajustes .item{display:flex;align-items:center;gap:12px;min-height:48px;padding:0 14px;font-size:16px}
+.ajustes .item+.item{border-top:.5px solid color-mix(in srgb,var(--linha) 40%,transparent)}
+.ajustes .item span:last-child{margin-left:auto;color:var(--sub)}
+.ajustes select{margin-left:auto;font:inherit;color:var(--sub);background:none;border:0;text-align:right}
+.ajustes .nota{font-size:13px;color:var(--sub);padding:6px calc(var(--m) + 14px) 22px}
+.ajustes h3{font-size:13px;font-weight:400;color:var(--sub);text-transform:uppercase;padding:0 calc(var(--m) + 14px) 6px}
+.pulso-marca{stroke:var(--acao);fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pulso-marca .luz{stroke-dasharray:28 100;animation:corre 1.6s ease-in-out infinite;filter:drop-shadow(0 0 5px var(--acao))}
+@keyframes corre{from{stroke-dashoffset:28}to{stroke-dashoffset:-100}}
+.abas{position:fixed;z-index:10;left:0;right:0;bottom:0;display:flex;padding:6px 8px calc(env(safe-area-inset-bottom) + 4px);background:color-mix(in srgb,var(--fundo) 72%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);border-top:.5px solid color-mix(in srgb,var(--linha) 40%,transparent)}
+.abas button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500;color:var(--sub);min-height:48px;justify-content:center}
+.abas button.on{color:var(--acao)}.abas svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.vazio{min-height:80dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:32px}
+/* zoom da capa até a tela (View Transitions) */
+::view-transition-group(*){animation-duration:.42s;animation-timing-function:cubic-bezier(.3,1.05,.4,1)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}::view-transition-group(*){animation:none}}
+</style>
+</head>
+<body>
+<button class="voltar" id="voltar" aria-label="Voltar" onclick="history.back()">‹</button>
+<main>
+  <section class="tela on" id="resumo"></section>
+  <section class="tela" id="videos"></section>
+  <section class="tela" id="metas"></section>
+  <section class="tela ajustes" id="ajustes"></section>
+</main>
+<div class="camada" id="camada"></div>
+<nav class="abas" id="abas">
+  <button data-aba="resumo" class="on"><svg viewBox="0 0 24 24"><path d="M2 13h4l3-8 5 15 3-7h5"/></svg>Resumo</button>
+  <button data-aba="videos"><svg viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="4"/><path d="m10 9 5 3-5 3z"/></svg>Vídeos</button>
+  <button data-aba="metas"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Metas</button>
+  <button data-aba="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Ajustes</button>
+</nav>
+<script src="logica.js"></script>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const semMov = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const est = { a: null, aviso: null, aba: "resumo", projV: "", filtro: "Todos", abaProj: 0 };
+const perfil = () => localStorage.getItem("perfil") || "lucas";
+const sufixo = () => perfil() === "fabi" ? "-fabi" : "";
+
+// MARK: peças
+const TRACO = {
+  yt: '<rect x="2.5" y="5.5" width="19" height="13" rx="4.5"/><path class="ch" d="M10 8.8 15.4 12 10 15.2z"/>',
+  tt: '<path d="M13.5 15.5V3.5Q14.5 8 19 8.5"/><circle cx="9.75" cy="15.75" r="3.75"/>',
+  fb: '<path d="M15.5 4Q10.5 3.5 10.5 8.5V20.5M7 11.5h8"/>',
+  kw: '<path d="M7.5 4.5v15M16.5 4.5 8.5 12l8.5 7.5"/><circle class="ch" cx="18.5" cy="4.5" r="1.3"/>',
+  ig: '<rect x="3.5" y="3.5" width="17" height="17" rx="5.5"/><circle cx="12" cy="12" r="4"/><circle class="ch" cx="17.1" cy="6.9" r="1.1"/>',
+};
+const glifo = (r, t = 22, cor) => `<svg class="glifo" width="${t}" height="${t}" viewBox="0 0 24 24" style="--c:${cor || `var(--${r},var(--sub))`}" role="img" aria-label="${P.nomeRede(r)}">${TRACO[r] || '<circle cx="12" cy="12" r="8"/>'}</svg>`;
+const selo = (r, t = 40) => `<span class="selo" style="--c:var(--${r},var(--sub));width:${t}px;height:${t}px">${glifo(r, t * .55)}</span>`;
+const capaImg = (url, numero = "") => `<div class="capa"><div class="semcapa num">${esc(numero)}</div>${url ? `<img src="${esc(url)}" alt="" loading="lazy" onload="this.classList.add('ok')" onerror="this.remove()">` : ""}</div>`;
+const numVivo = (v, t) => `<span class="num conta" data-v="${v}" style="font-size:${t}px">${P.fmtN(v)}</span>`;
+const corStatus = s => s === "publicado" ? "var(--ok)" : s === "agendado" ? "var(--espera)" : "var(--linha)";
+const secao = (t, d) => `<h2 class="secao largo">${esc(t)}${d ? `<span class="sub">${esc(d)}</span>` : ""}</h2>`;
+const faixa = (t, x, s = "⚠︎") => `<div class="faixa"><i>${s}</i><div><b>${esc(t)}</b><span class="sub">${esc(x)}</span></div></div>`;
+const marca = (w = 140) => `<svg class="pulso-marca" width="${w}" height="${w * .55}" viewBox="0 0 100 55" stroke-width="3.8" aria-hidden="true"><path opacity=".2" d="M2 30h25l11-24 14 46 10-29 6 7h30"/><path class="luz" pathLength="100" d="M2 30h25l11-24 14 46 10-29 6 7h30"/></svg>`;
+
+function banner(url, numero, altura, rodape, malhaCor) {
+  const fundo = url ? `<div class="img">${capaImg(url, numero)}</div>` : `<div class="img"><div class="malha" style="--d:${malhaCor || "var(--linha)"}"></div></div>`;
+  return `<div class="banner" style="min-height:${altura}px">${fundo}<div class="pe-banner">${rodape}</div></div>`;
+}
+
+// MARK: telas
+function telaResumo(a) {
+  if (!a) return "";
+  const agora = new Date();
+  const principal = a.projetos.find(p => p.id === "vidas") || a.projetos[0];
+  const destaque = principal && [...principal.posts].reverse().find(p => P.capa(p) && P.tem(p, "publicado"));
+  let h;
+  if (destaque) {
+    const yq = P.quando(destaque.redes?.yt?.quando, P.iso(a.atualizado) || agora);
+    const linha = [principal.nome, "novela " + (+destaque.numero || 0)].concat(yq ? [P.diaRelativo(yq, false).toLowerCase()] : []).join(" · ");
+    h = banner(P.capa(destaque), destaque.numero, 560, `
+      <h1 class="titulo-cartaz largo">${esc(destaque.titulo)}</h1><div class="sub">${esc(linha)}</div>
+      <div style="display:flex;align-items:flex-end;justify-content:space-between">
+        <div>${numVivo(P.totalViews(a), 50)}<div class="pe sub">views em todos os projetos</div></div>
+        <a class="btn aperta" href="#/video/${principal.id}/${destaque.numero}" aria-label="Ver ${esc(destaque.titulo)}">▶ Ver</a>
+      </div>`);
+  } else {
+    h = banner(null, "", 420, `<h1 class="titulo-cartaz largo">Pulso</h1>${numVivo(P.totalViews(a), 52)}<div class="pe sub">views em todos os projetos</div>`);
+  }
+  if (!a.projetos.length) h += faixa("Nenhum canal ainda", "Peça ao Claude, no PC, para incluir as suas contas. O robô lê na próxima rodada.", "📡");
+  else if (est.aviso) h += faixa("Mostrando a última leitura", est.aviso, "⚠︎");
+  else if (P.antigo(a, agora)) h += faixa("Números de " + P.dataCurta(P.iso(a.atualizado)), "O robô não atualiza há mais de 24 h. Veja se o Orin está ligado.");
+
+  h += secao("Redes") + fichas(a.projetos, true);
+  const dias = P.viewsPorDia(a, agora), max = Math.max(1, ...dias.map(d => d.views));
+  h += secao("Views por dia", "9 dias") + `<div class="grafico cartao" aria-label="Views por dia, últimos 9 dias">${dias.map((d, i) =>
+    `<div>${i === dias.length - 1 ? `<b>${P.fmtCurto(d.views)}</b>` : ""}<i data-h="${Math.round(d.views / max * 140)}"></i><small>${d.dia.getDate()}</small></div>`).join("")}</div>`;
+
+  const ult = P.ultimosVideos(a);
+  if (ult.length) h += secao("Últimos vídeos") + `<div class="trilho">${ult.map(i =>
+    `<a class="aperta" style="width:150px" href="#/video/${i.projeto.id}/${i.post.numero}">${cartaz(i.post)}</a>`).join("")}</div>`;
+
+  const px = P.proximos(a, agora);
+  if (px.length) h += secao("A seguir") + `<div class="lista cartao" style="margin:0 var(--m)">${px.map(x =>
+    `<div>${selo(x.rede, 38)}<div class="t"><b>${esc(x.titulo)}</b><span class="leg sub">${P.nomeRede(x.rede)} · ${esc(x.projeto)}</span></div><span class="quando">${P.diaRelativo(x.data)}</span></div>`).join("")}</div>`;
+
+  h += secao("Projetos") + a.projetos.map(bannerProjeto).join("");
+  h += `<div class="vivo"><span class="ponto" style="--c:${P.antigo(a, agora) ? "var(--espera)" : "var(--ok)"}"></span>Atualizado ${P.dataCurta(P.iso(a.atualizado))} · robô a cada 3 h</div>`;
+  return h;
+}
+
+function fichas(projetos, comLink) {
+  const itens = projetos.flatMap(p => p.redes.filter(r => r.seguidores != null).map(r => [p, r]));
+  const varios = new Set(itens.map(([p]) => p.id)).size > 1;
+  return `<div class="trilho">${itens.map(([p, r]) => {
+    const g = P.ganho(r), tag = comLink ? "a" : "div";
+    return `<${tag} class="ficha aperta"${comLink ? ` href="#/projeto/${p.id}"` : ""}>${selo(r.rede, 40)}
+      <div>${numVivo(r.seguidores, 24)}<div class="leg sub">${P.nomeRede(r.rede)}${varios ? " · " + esc(p.sigla) : ""}</div></div>
+      ${g ? `<span class="ganho" style="color:${g > 0 ? "var(--ok)" : "var(--sub)"}">${g > 0 ? "↗ +" : "↘ "}${P.fmtN(g)}</span>` : ""}</${tag}>`;
+  }).join("")}</div>`;
+}
+
+function cartaz(post) {
+  return `<div class="cartaz escuro">${capaImg(P.capa(post), post.numero)}<div class="tx"><b>${esc(post.titulo)}</b><div class="v">▶ ${P.fmtCurto(P.viewsPost(post))}</div></div></div>`;
+}
+
+function bannerProjeto(p) {
+  const ult = [...p.posts].reverse().find(x => P.capa(x));
+  const fundo = ult ? capaImg(P.capa(ult)) : `<div class="malha" style="--d:${esc(p.cor)}"></div>`;
+  const linha = P.semDados(p) ? "Sem leitura ainda" : `${P.fmtN(P.seguidoresProj(p))} seguidores · ${P.fmtCurto(P.viewsProj(p))} views`;
+  return `<a class="bproj escuro aperta" href="#/projeto/${p.id}">${fundo}<div class="tx"><div><b class="largo">${esc(p.nome)}</b><span>${linha}</span></div>
+    <div class="redinhas">${p.redes.map(r => `<span>${glifo(r.rede, 16, "#fff")}</span>`).join("")}</div></div></a>`;
+}
+
+function grade(p, posts) {
+  if (!posts.length) return `<div class="vazio" style="min-height:30vh"><b>Nenhum vídeo</b><span class="sub">Nada com este filtro.</span></div>`;
+  return `<div class="grade">${posts.map(post => {
+    const v = P.viewsPost(post);
+    return `<a class="ladrilho escuro aperta" href="#/video/${p.id}/${post.numero}" aria-label="${esc(post.titulo)}, ${P.fmtN(v)} views">${capaImg(P.capa(post), post.numero)}
+      <div class="tx"><div class="pts">${p.redes.map(r => `<i style="background:${corStatus(post.redes?.[r.rede]?.status)}"></i>`).join("")}</div>
+      ${v > 0 ? `<span class="v" style="color:#fff">${P.fmtCurto(v)}</span>` : P.tem(post, "agendado") ? `<span class="leg" style="color:var(--espera);font-weight:600">agendado</span>` : ""}</div></a>`;
+  }).join("")}</div>`;
+}
+
+const FILTROS = { Todos: () => true, Publicados: x => P.tem(x, "publicado"), Agendados: x => P.tem(x, "agendado"), Faltando: x => P.tem(x, "falta") };
+function telaVideos(a) {
+  const ps = (a?.projetos || []).filter(p => p.posts.length);
+  const p = ps.find(x => x.id === est.projV) || ps[0];
+  let h = `<h1 class="topo largo">Vídeos</h1>`;
+  if (ps.length > 1) h += `<div class="seg" style="margin-bottom:14px">${ps.map(x => `<button class="${x === p ? "on" : ""}" data-proj="${x.id}">${esc(x.nome)}</button>`).join("")}</div>`;
+  h += `<div class="chips">${Object.keys(FILTROS).map(f => `<button class="aperta${f === est.filtro ? " on" : ""}" data-filtro="${f}"><span>${f}</span></button>`).join("")}</div><div style="height:14px"></div>`;
+  if (p) h += grade(p, [...p.posts].reverse().filter(FILTROS[est.filtro]));
+  h += `<div class="legenda">${["publicado", "agendado", "falta"].map(s => `<span><i style="background:${corStatus(s)}"></i>${s}</span>`).join("")}</div>`;
+  return h;
+}
+
+function linhaMeta(m) {
+  const pc = Math.round(P.progresso(m) * 100);
+  return `<div class="meta">${m.rede ? selo(m.rede, 42) : ""}<div class="t"><div class="l"><span>${esc(m.programa)}</span><span class="num" style="font-size:15px">${pc}%</span></div>
+    <span class="leg sub">${esc(m.medida)}</span><div class="barra" style="--c:var(--${m.rede},var(--sub))"><i data-w="${Math.max(pc, 2)}"></i></div>
+    <span class="sub" style="font-size:11px">${P.fmtN(m.atual)} de ${P.fmtN(m.meta)}</span></div></div>`;
+}
+
+function telaMetas(a) {
+  const ps = a?.projetos || [];
+  const todas = ps.flatMap(p => p.metas).sort((x, y) => P.progresso(y) - P.progresso(x));
+  const vistas = new Set(), topo = todas.filter(m => !vistas.has(m.rede || "") && vistas.add(m.rede || "")).slice(0, 3);
+  let h = `<h1 class="topo largo">Metas</h1>`;
+  if (topo.length) {
+    const aneis = topo.map((m, i) => {
+      const r = (210 - i * 44) / 2 - 9, c = 2 * Math.PI * r, cor = `var(--${m.rede},var(--sub))`;
+      return `<circle cx="113" cy="113" r="${r}" stroke="${cor}" stroke-opacity=".16" stroke-width="18"/>
+        <circle cx="113" cy="113" r="${r}" stroke="${cor}" stroke-width="18" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-off="${c * (1 - Math.max(P.progresso(m), .02))}" transform="rotate(-90 113 113)" style="filter:drop-shadow(0 0 6px ${cor});transition-delay:${i * .12}s"/>`;
+    }).join("");
+    h += `<div class="aneis cartao"><svg width="226" height="226" role="img" aria-label="${esc(topo.map(m => m.programa + " " + Math.round(P.progresso(m) * 100) + "%").join(", "))}">${aneis}</svg>
+      <div class="lg">${topo.map(m => `<div>${m.rede ? glifo(m.rede, 18) : ""}<span class="num" style="font-size:22px">${Math.round(P.progresso(m) * 100)}%</span><span class="leg sub">${esc(m.programa)}</span></div>`).join("")}</div></div>`;
+  }
+  for (const p of ps.filter(p => p.metas.length)) h += secao(p.nome) + p.metas.map(linhaMeta).join("");
+  return h;
+}
+
+function telaAjustes(a) {
+  const tema = localStorage.getItem("tema") || "sistema";
+  const opc = (v, n, atual) => `<option value="${v}"${v === atual ? " selected" : ""}>${n}</option>`;
+  return `<div style="display:flex;flex-direction:column;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 30px) 0 24px">${marca()}<b class="largo" style="font-size:22px">Pulso</b><span class="pe sub">Seus números, sem abrir cada rede.</span></div>
+  <div class="grupo"><label class="item">Quem usa<select id="sel-perfil">${opc("lucas", "Lucas", perfil())}${opc("fabi", "Fabielli", perfil())}</select></label>
+  <label class="item">Aparência<select id="sel-tema">${opc("sistema", "Sistema", tema)}${opc("claro", "Claro", tema)}${opc("escuro", "Escuro", tema)}</select></label></div>
+  <p class="nota">Cada pessoa tem a sua lista de canais. Para incluir ou excluir contas, peça ao Claude no PC.</p>
+  <h3>Dados</h3><div class="grupo"><div class="item"><span>Fonte</span><span>Robô no Orin</span></div><div class="item"><span>Atualiza</span><span>a cada 3 h</span></div>
+  <div class="item"><span>Última leitura</span><span>${P.dataCurta(P.iso(a?.atualizado))}</span></div><div class="item"><span>Projetos</span><span>${a?.projetos.length ?? 0}</span></div></div>
+  <p class="nota">O robô lê as páginas públicas das redes, sem login, e sobe os números. A página baixa ao abrir. Sem internet, fica a última leitura.</p>
+  <div class="grupo"><button class="item aperta" id="baixar" style="width:100%;color:var(--acao)">↻ Baixar de novo</button></div>
+  ${a?.fonte ? `<h3 style="margin-top:22px">Origem dos números</h3><div class="grupo"><p class="item pe sub" style="padding:12px 14px">${esc(a.fonte)}</p></div>` : ""}`;
+}
+
+function telaProjeto(id) {
+  const p = est.a?.projetos.find(x => x.id === id);
+  if (!p) return `<div class="vazio"><b class="largo">Projeto sumiu</b><span class="sub">O robô não mandou este projeto na última leitura.</span></div>`;
+  const ult = [...p.posts].reverse().find(x => P.capa(x));
+  const n = (v, t) => `<div>${numVivo(v, 24)}<div class="leg sub">${t}</div></div>`;
+  let h = banner(ult && P.capa(ult), "", 440, `<h1 class="titulo-cartaz largo">${esc(p.nome)}</h1>${p.bio ? `<div class="sub" style="font-size:15px">${esc(p.bio)}</div>` : ""}
+    <div style="display:flex;gap:26px">${n(P.seguidoresProj(p), "seguidores")}${n(P.viewsProj(p), "views")}${n(p.posts.length, "vídeos")}</div>`, p.cor);
+  h += secao("Redes") + fichas([p], false);
+  h += `<div class="seg" style="margin-top:28px;margin-bottom:14px"><button class="${est.abaProj ? "" : "on"}" data-abaproj="0">Vídeos</button><button class="${est.abaProj ? "on" : ""}" data-abaproj="1">Metas</button></div>`;
+  h += est.abaProj ? (p.metas.length ? p.metas.map(linhaMeta).join("") : `<div class="vazio" style="min-height:20vh"><b>Sem metas</b></div>`) : grade(p, [...p.posts].reverse());
+  return h;
+}
+
+function telaVideo(pid, num) {
+  const p = est.a?.projetos.find(x => x.id === pid), post = p?.posts.find(x => x.numero === num);
+  if (!post) return `<div class="vazio"><b class="largo">Vídeo não encontrado</b></div>`;
+  let h = banner(P.capa(post), post.numero, 600, `<h1 class="titulo-cartaz largo">${esc(post.titulo)}</h1><div class="sub" style="font-size:15px">${esc(p.nome)} · nº ${esc(post.numero)}</div>
+    ${numVivo(P.viewsPost(post), 56)}<div class="pe sub">views somando as redes publicadas</div>`);
+  h += secao("Por rede") + p.redes.map(({ rede }) => {
+    const d = post.redes?.[rede], st = d?.status || "falta";
+    const dir = st === "publicado" && d?.views != null ? numVivo(d.views, 22)
+      : `<span class="pilula" style="--c:${st === "agendado" ? "var(--espera)" : st === "publicado" ? "var(--ok)" : "var(--sub)"}">${st === "agendado" ? "Agendado" : st === "publicado" ? "Publicado" : "Falta"}</span>`;
+    return `<div class="rv"><div class="l">${selo(rede, 44)}<div class="t"><b>${P.nomeRede(rede)}</b>${d?.quando ? `<div class="leg sub">${esc(d.quando)}</div>` : ""}</div>${dir}</div>
+      ${d?.ret3 != null ? `<div style="margin-top:12px"><div class="leg" style="display:flex;justify-content:space-between"><span class="sub">Assistiram 3 s</span><b>${d.ret3}%</b></div>
+      <div class="barra" style="--c:var(--${rede});margin-top:6px"><i data-w="${Math.min(d.ret3, 100)}"></i></div></div>` : ""}</div>`;
+  }).join("");
+  if (post.yt) h += `<div style="padding:24px var(--m) 0"><a class="btn aperta" style="width:100%;justify-content:center;height:54px;border-radius:18px" href="https://www.youtube.com/shorts/${esc(post.yt)}" target="_blank" rel="noopener">Abrir no YouTube ↗</a></div>`;
+  return h;
+}
+
+// MARK: animações de entrada (números rolam, barras e anéis enchem)
+function animar(raiz) {
+  raiz.querySelectorAll(".conta").forEach(el => {
+    const v = +el.dataset.v; if (semMov || !v) return;
+    const t0 = performance.now(), passo = t => { const k = Math.min(1, (t - t0) / 1100), e = 1 - Math.pow(1 - k, 3);
+      el.textContent = P.fmtN(Math.round(v * e)); if (k < 1) requestAnimationFrame(passo); };
+    requestAnimationFrame(passo);
+  });
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    raiz.querySelectorAll("[data-h]").forEach(i => i.style.height = i.dataset.h + "px");
+    raiz.querySelectorAll("[data-w]").forEach(i => i.style.width = i.dataset.w + "%");
+    raiz.querySelectorAll("[data-off]").forEach(c => c.style.strokeDashoffset = c.dataset.off);
+  }));
+}
+
+// paralaxe do banner: a imagem sobe mais devagar que a página e cresce ao puxar para baixo
+function paralaxe(cont) {
+  if (semMov) return;
+  const img = cont.querySelector(".banner .img"); if (!img) return;
+  const y = cont === document.scrollingElement ? scrollY : cont.scrollTop;
+  img.style.transform = y < 0 ? `scale(${1 - y / 500})` : `translateY(${y * .45}px)`;
+  img.style.transformOrigin = "bottom";
+}
+addEventListener("scroll", () => paralaxe(document.scrollingElement), { passive: true });
+$("#camada").addEventListener("scroll", e => paralaxe(e.target), { passive: true });
+
+// MARK: navegação (abas + pilha pelo endereço, para o voltar do iPhone funcionar)
+function desenhar() {
+  const a = est.a, mapa = { resumo: telaResumo, videos: telaVideos, metas: telaMetas, ajustes: telaAjustes };
+  for (const [id, f] of Object.entries(mapa)) {
+    const el = document.getElementById(id);
+    el.classList.toggle("on", id === est.aba);
+    if (id === est.aba) { el.innerHTML = a || id === "ajustes" ? f(a) : vazio(); animar(el); }
+  }
+  document.querySelectorAll("#abas button").forEach(b => b.classList.toggle("on", b.dataset.aba === est.aba));
+  rota();
+}
+
+function vazio() {
+  return est.erro ? `<div class="vazio">${marca(160)}<b class="largo" style="font-size:28px">Sem números ainda</b><span class="sub">${esc(est.erro)}</span><button class="btn aperta" onclick="baixar()">Tentar de novo</button></div>`
+    : `<div class="vazio">${marca(160)}<b class="largo" style="font-size:28px">Baixando</b><span class="sub">Buscando a última leitura do robô.</span></div>`;
+}
+
+function rota() {
+  const [, tipo, a1, a2] = location.hash.split("/");
+  const cam = $("#camada"), on = tipo === "projeto" || tipo === "video";
+  cam.classList.toggle("on", on); $("#voltar").classList.toggle("on", on);
+  document.body.style.overflow = on ? "hidden" : "";
+  if (!on) { cam.innerHTML = ""; return; }
+  const novo = tipo === "video" ? telaVideo(a1, a2) : telaProjeto(a1);
+  if (cam.dataset.rota !== location.hash) { cam.dataset.rota = location.hash; cam.innerHTML = novo; cam.scrollTop = 0; animar(cam); }
+}
+
+// zoom: a capa tocada cresce até o banner da tela nova (Safari 18+; nos outros, troca direto)
+let origem = null;
+document.addEventListener("click", e => {
+  const a = e.target.closest("a[href^='#/']");
+  if (a && document.startViewTransition && !semMov) {
+    e.preventDefault(); origem = a;
+    a.style.viewTransitionName = "zoom";
+    const t = document.startViewTransition(() => { a.style.viewTransitionName = ""; location.hash = a.getAttribute("href"); rota();
+      const b = $("#camada .banner"); if (b) b.style.viewTransitionName = "zoom"; });
+    t.finished.finally(() => { const b = $("#camada .banner"); if (b) b.style.viewTransitionName = ""; });
+    return;
+  }
+  const aba = e.target.closest("[data-aba]");
+  if (aba) { est.aba = aba.dataset.aba; scrollTo(0, 0); desenhar(); return; }
+  const pj = e.target.closest("[data-proj]"); if (pj) { est.projV = pj.dataset.proj; desenhar(); return; }
+  const f = e.target.closest("[data-filtro]"); if (f) { est.filtro = f.dataset.filtro; desenhar(); return; }
+  const ap = e.target.closest("[data-abaproj]"); if (ap) { est.abaProj = +ap.dataset.abaproj; const c = $("#camada"); c.dataset.rota = ""; const y = c.scrollTop; rota(); c.scrollTop = y; return; }
+  if (e.target.closest("#baixar")) baixar();
+});
+addEventListener("hashchange", () => {
+  const voltar = () => rota();
+  if (document.startViewTransition && !semMov && !location.hash) {
+    const b = $("#camada .banner"); if (b) b.style.viewTransitionName = "zoom";
+    if (origem?.isConnected) document.startViewTransition(() => { if (b) b.style.viewTransitionName = ""; voltar(); origem.style.viewTransitionName = "zoom"; })
+      .finished.finally(() => { if (origem) origem.style.viewTransitionName = ""; });
+    else { if (b) b.style.viewTransitionName = ""; voltar(); }
+  } else voltar();
+});
+document.addEventListener("change", e => {
+  if (e.target.id === "sel-tema") { localStorage.setItem("tema", e.target.value); aplicarTema(); }
+  if (e.target.id === "sel-perfil") { localStorage.setItem("perfil", e.target.value); est.a = guardado(); est.projV = ""; desenhar(); baixar(); }
+});
+function aplicarTema() {
+  const t = localStorage.getItem("tema");
+  if (t === "claro" || t === "escuro") document.documentElement.dataset.tema = t; else delete document.documentElement.dataset.tema;
+}
+
+// MARK: dados (gist do robô; cópia local para abrir sem internet)
+const guardado = () => { try { return JSON.parse(localStorage.getItem("pulso" + sufixo())); } catch { return null; } };
+async function baixar() {
+  const s = sufixo();
+  try {
+    const r = await fetch(`${P.GIST}pulso${s}.json?t=${Date.now()}`, { cache: "no-store" });
+    if (!r.ok) throw new Error("O servidor respondeu " + r.status + ".");
+    const a = await r.json();
+    if (a.versao !== 1) throw new Error("Formato novo do robô (versão " + a.versao + "): atualize a página.");
+    if (s !== sufixo()) return; // trocou de perfil no meio
+    localStorage.setItem("pulso" + s, JSON.stringify(a));
+    est.a = a; est.aviso = null; est.erro = null;
+  } catch (e) {
+    est.a = est.a || guardado();
+    if (est.a) est.aviso = "Sem conexão agora. " + e.message; else est.erro = "Sem internet e sem leitura guardada. " + e.message;
+  }
+  desenhar();
+}
+
+aplicarTema();
+est.a = guardado();
+desenhar();
+baixar();
+document.addEventListener("visibilitychange", () => { if (!document.hidden) baixar(); });
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>

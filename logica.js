@@ -1,0 +1,89 @@
+// Lógica do Pulso web (mesmas regras de PulsoCore/Modelo.swift e Telas.swift). Mudou lá, muda aqui.
+// Sem DOM: roda no navegador e no node (teste_web.js).
+(function (raiz) {
+  const GIST = "https://gist.githubusercontent.com/lgmarca/66ead787e9d231de6df3c637492c23f7/raw/";
+  const REDES = { fb: "Facebook", tt: "TikTok", yt: "YouTube", kw: "Kwai", ig: "Instagram" };
+  const nomeRede = r => REDES[r] || r;
+
+  const fmtN = v => v == null ? "–" : v.toLocaleString("pt-BR");
+  const fmtCurto = v => v >= 1000 ? (Math.round(v / 100) / 10).toLocaleString("pt-BR") + " mil" : fmtN(v);
+
+  const iso = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d : null; };
+
+  // Lê "13/12 20h", "11/12 21h10", "postar 13/12 21h" ou "01/12" (sem hora = meia-noite).
+  // Ano vem da referência; dezembro -> janeiro passa para o ano seguinte.
+  // shortcut: usa o fuso do aparelho (os iPhones estão no Brasil); trocar se alguém usar fora.
+  function quando(texto, ref) {
+    const m = texto && /(\d{1,2})\/(\d{1,2})(?:\s+(\d{1,2})h(\d{2})?)?/.exec(texto);
+    if (!m) return null;
+    const mes = +m[2], refMes = ref.getMonth() + 1;
+    let ano = ref.getFullYear();
+    if (mes < refMes - 6) ano++; else if (mes > refMes + 6) ano--;
+    return new Date(ano, mes - 1, +m[1], +(m[3] || 0), +(m[4] || 0));
+  }
+
+  const capa = p => p.capa || (p.yt ? `https://i.ytimg.com/vi/${p.yt}/oar2.jpg` : null);
+  const tem = (p, s) => Object.values(p.redes || {}).some(r => r.status === s);
+  const viewsPost = p => Object.values(p.redes || {}).reduce((a, r) => a + (r.status === "publicado" ? (r.views || 0) : 0), 0);
+  const viewsProj = pr => pr.posts.reduce((a, p) => a + viewsPost(p), 0);
+  const seguidoresProj = pr => pr.redes.reduce((a, r) => a + (r.seguidores || 0), 0);
+  const semDados = pr => pr.redes.every(r => r.seguidores == null);
+  const ganho = r => r.seguidores != null && r.antes != null ? r.seguidores - r.antes : null;
+  const progresso = m => m.atual != null && m.meta > 0 ? Math.min(1, m.atual / m.meta) : 0;
+  const totalViews = a => a.projetos.reduce((s, p) => s + viewsProj(p), 0);
+  const antigo = (a, agora) => { const d = iso(a.atualizado); return !d || agora - d > 24 * 3600e3; };
+  const inicioDia = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+
+  function proximos(a, agora, limite = 6) {
+    const ref = iso(a.atualizado) || agora, hoje = inicioDia(agora), lista = [];
+    for (const p of a.projetos) for (const post of p.posts)
+      for (const [rede, r] of Object.entries(post.redes || {})) {
+        if (r.status !== "agendado") continue;
+        const d = quando(r.quando, ref);
+        if (d && d >= hoje) lista.push({ projeto: p.nome, titulo: post.titulo, rede, data: d });
+      }
+    return lista.sort((x, y) => x.data - y.data || x.rede.localeCompare(y.rede)).slice(0, limite);
+  }
+
+  function viewsPorDia(a, agora, dias = 9) {
+    const ref = iso(a.atualizado) || agora, soma = new Map();
+    for (const p of a.projetos) for (const post of p.posts) for (const r of Object.values(post.redes || {})) {
+      if (r.status !== "publicado" || r.views == null) continue;
+      const d = quando(r.quando, ref);
+      if (d) { const k = +inicioDia(d); soma.set(k, (soma.get(k) || 0) + r.views); }
+    }
+    const hoje = inicioDia(ref);
+    return Array.from({ length: dias }, (_, i) => {
+      const d = new Date(hoje); d.setDate(d.getDate() - (dias - 1 - i));
+      return { dia: d, views: soma.get(+d) || 0 };
+    });
+  }
+
+  function ultimosVideos(a, limite = 12) {
+    const ref = iso(a.atualizado) || new Date();
+    return a.projetos.flatMap(p => p.posts.filter(x => capa(x) && tem(x, "publicado"))
+      .map(post => ({ projeto: p, post, data: quando(post.redes?.yt?.quando, ref) })))
+      .sort((x, y) => (y.data || 0) - (x.data || 0)).slice(0, limite);
+  }
+
+  const mesmoDia = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+  const dd = d => String(d.getDate()).padStart(2, "0") + "/" + String(d.getMonth() + 1).padStart(2, "0");
+  function dataCurta(d, agora = new Date()) {
+    if (!d) return "–";
+    const ontem = new Date(agora); ontem.setDate(ontem.getDate() - 1);
+    const h = d.getHours() + "h";
+    return mesmoDia(d, agora) ? "hoje, " + h : mesmoDia(d, ontem) ? "ontem, " + h : dd(d) + ", " + h;
+  }
+  function diaRelativo(d, comHora = true, agora = new Date()) {
+    const hora = comHora ? " " + d.getHours() + "h" + (d.getMinutes() ? String(d.getMinutes()).padStart(2, "0") : "") : "";
+    const desl = n => { const x = new Date(agora); x.setDate(x.getDate() + n); return x; };
+    if (mesmoDia(d, agora)) return "Hoje" + hora;
+    if (mesmoDia(d, desl(1))) return "Amanhã" + hora;
+    if (mesmoDia(d, desl(-1))) return "Ontem" + hora;
+    return dd(d) + hora;
+  }
+
+  const api = { GIST, nomeRede, fmtN, fmtCurto, iso, quando, capa, tem, viewsPost, viewsProj, seguidoresProj, semDados,
+    ganho, progresso, totalViews, antigo, proximos, viewsPorDia, ultimosVideos, dataCurta, diaRelativo };
+  if (typeof module !== "undefined") module.exports = api; else raiz.P = api;
+})(this);
