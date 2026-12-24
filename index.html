@@ -261,14 +261,20 @@ function telaVideos(a) {
   return h;
 }
 
+// Uma barra por exigência (Lucas, 24/12/2026: "não são dois objetivo?"): nunca juntar inscritos e views numa %.
+function barraMeta(m, atual, meta, nome) {
+  const pc = meta && atual != null ? Math.floor(Math.min(1, atual / meta) * 100) : null;
+  return `<div class="l"><span class="num" style="font-size:13px">${P.fmtN(atual)}${meta ? " de " + P.fmtN(meta) : ""} ${nome}</span><span class="num" style="font-size:15px">${pc == null ? "–" : pc + "%"}</span></div>
+    <div class="barra" style="--c:var(--${m.rede},var(--sub))"><i data-w="${Math.max(pc || 0, 2)}"></i></div>`;
+}
+
 function linhaMeta(m) {
-  const pc = Math.round(P.progresso(m) * 100);
-  const views = m.views == null ? "views não lidas"
-    : P.fmtN(m.views) + (m.metaViews ? " de " + P.fmtN(m.metaViews) : "") + " views" + (m.janela ? " (vídeos dos últimos " + m.janela + " dias)" : " no total");
-  return `<div class="meta">${m.rede ? selo(m.rede, 42) : ""}<div class="t"><div class="l"><span>${esc(m.programa)}</span><span class="num" style="font-size:15px">${m.meta ? pc + "%" : "–"}</span></div>
-    <span class="leg sub">${m.conta ? esc(m.conta) + " · " : ""}${esc(m.medida)}</span><div class="barra" style="--c:var(--${m.rede},var(--sub))"><i data-w="${Math.max(pc, 2)}"></i></div>
-    <span class="num" style="font-size:13px">${views}</span>
-    <span class="sub" style="font-size:11px">${P.fmtN(m.atual)}${m.meta ? " de " + P.fmtN(m.meta) : ""} ${m.rede === "yt" ? "inscritos" : "seguidores"}</span></div></div>`;
+  const nomeViews = "views" + (m.janela ? " (vídeos dos últimos " + m.janela + " dias)" : " no total");
+  return `<div class="meta">${m.rede ? selo(m.rede, 42) : ""}<div class="t"><div class="l"><span>${esc(m.programa)}</span></div>
+    <span class="leg sub">${m.conta ? esc(m.conta) + " · " : ""}${esc(m.medida)}</span>
+    ${barraMeta(m, m.atual, m.meta, m.rede === "yt" ? "inscritos" : "seguidores")}
+    ${m.metaViews ? barraMeta(m, m.views, m.metaViews, nomeViews)
+      : `<span class="num" style="font-size:13px">${m.views == null ? "views não lidas" : P.fmtN(m.views) + " " + nomeViews}</span>`}</div></div>`;
 }
 
 function telaMetas(a) {
