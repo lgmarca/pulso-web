@@ -264,7 +264,7 @@ function telaVideos(a) {
 function linhaMeta(m) {
   const pc = Math.round(P.progresso(m) * 100);
   return `<div class="meta">${m.rede ? selo(m.rede, 42) : ""}<div class="t"><div class="l"><span>${esc(m.programa)}</span><span class="num" style="font-size:15px">${pc}%</span></div>
-    <span class="leg sub">${esc(m.medida)}</span><div class="barra" style="--c:var(--${m.rede},var(--sub))"><i data-w="${Math.max(pc, 2)}"></i></div>
+    <span class="leg sub">${m.conta ? esc(m.conta) + " · " : ""}${esc(m.medida)}</span><div class="barra" style="--c:var(--${m.rede},var(--sub))"><i data-w="${Math.max(pc, 2)}"></i></div>
     <span class="sub" style="font-size:11px">${P.fmtN(m.atual)} de ${P.fmtN(m.meta)}</span></div></div>`;
 }
 
