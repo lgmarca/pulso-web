@@ -29,7 +29,40 @@
   const seguidoresProj = pr => pr.redes.reduce((a, r) => a + (r.seguidores || 0), 0);
   const semDados = pr => pr.redes.every(r => r.seguidores == null);
   const ganho = r => r.seguidores != null && r.antes != null ? r.seguidores - r.antes : null;
-  const progresso = m => m.atual != null && m.meta > 0 ? Math.min(1, m.atual / m.meta) : 0;
+  // Meta com exigência de views só chega a 100% quando seguidores E views chegam.
+  const razao = (a, m) => a != null && m > 0 ? Math.min(1, a / m) : 0;
+  const progresso = m => Math.min(razao(m.atual, m.meta), m.metaViews ? razao(m.views, m.metaViews) : 1);
+
+  // [views exigidas, janela em dias] por programa.
+  const EXIGE_VIEWS = { "YPP com anúncios": [10e6, 90], "Fan funding e Shopping": [3e6, 90], "Creator Rewards": [1e5, 30] };
+
+  // Views de UMA conta. A janela vale pela data de publicação do vídeo (a rede não dá as views por dia);
+  // vídeo sem data entra na soma e a linha diz "total". views = null quando a rede não dá views.
+  function viewsRede(pr, rede, dias, ref) {
+    let soma = null, semData = false;
+    for (const post of pr.posts) {
+      const r = post.redes?.[rede];
+      if (!r || r.status !== "publicado" || r.views == null) continue;
+      const d = dias ? quando(r.quando, ref) : null;
+      if (dias && !d) semData = true;
+      if (d && ref - d > dias * 864e5) continue;
+      soma = (soma || 0) + r.views;
+    }
+    return { views: soma, janela: dias && !semData ? dias : null };
+  }
+
+  // Metas do projeto com as views da própria conta. Kwai não tem número oficial: cartão sem porcentagem.
+  function metasDe(pr, ref) {
+    const lista = [...pr.metas];
+    const kw = pr.redes.find(r => r.rede === "kw");
+    if (kw && !lista.some(m => m.rede === "kw"))
+      lista.push({ rede: "kw", conta: kw.conta, programa: "Monetização do Kwai", medida: "por convite, sem número oficial", atual: kw.seguidores, meta: null });
+    return lista.map(m => {
+      const [metaViews, dias] = EXIGE_VIEWS[m.programa] || [];
+      const conta = m.conta || pr.redes.find(r => r.rede === m.rede)?.conta;
+      return { ...m, projeto: pr.nome, conta, metaViews: metaViews || null, ...viewsRede(pr, m.rede, dias, ref) };
+    });
+  }
   const totalViews = a => a.projetos.reduce((s, p) => s + viewsProj(p), 0);
   const antigo = (a, agora) => { const d = iso(a.atualizado); return !d || agora - d > 24 * 3600e3; };
   const inicioDia = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
@@ -84,6 +117,6 @@
   }
 
   const api = { GIST, nomeRede, fmtN, fmtCurto, iso, quando, capa, tem, viewsPost, viewsProj, seguidoresProj, semDados,
-    ganho, progresso, totalViews, antigo, proximos, viewsPorDia, ultimosVideos, dataCurta, diaRelativo };
+    ganho, progresso, viewsRede, metasDe, totalViews, antigo, proximos, viewsPorDia, ultimosVideos, dataCurta, diaRelativo };
   if (typeof module !== "undefined") module.exports = api; else raiz.P = api;
 })(this);

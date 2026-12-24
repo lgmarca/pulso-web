@@ -263,14 +263,18 @@ function telaVideos(a) {
 
 function linhaMeta(m) {
   const pc = Math.round(P.progresso(m) * 100);
-  return `<div class="meta">${m.rede ? selo(m.rede, 42) : ""}<div class="t"><div class="l"><span>${esc(m.programa)}</span><span class="num" style="font-size:15px">${pc}%</span></div>
+  const views = m.views == null ? "views não lidas"
+    : P.fmtN(m.views) + (m.metaViews ? " de " + P.fmtN(m.metaViews) : "") + " views" + (m.janela ? " (vídeos dos últimos " + m.janela + " dias)" : " no total");
+  return `<div class="meta">${m.rede ? selo(m.rede, 42) : ""}<div class="t"><div class="l"><span>${esc(m.programa)}</span><span class="num" style="font-size:15px">${m.meta ? pc + "%" : "–"}</span></div>
     <span class="leg sub">${m.conta ? esc(m.conta) + " · " : ""}${esc(m.medida)}</span><div class="barra" style="--c:var(--${m.rede},var(--sub))"><i data-w="${Math.max(pc, 2)}"></i></div>
-    <span class="sub" style="font-size:11px">${P.fmtN(m.atual)} de ${P.fmtN(m.meta)}</span></div></div>`;
+    <span class="num" style="font-size:13px">${views}</span>
+    <span class="sub" style="font-size:11px">${P.fmtN(m.atual)}${m.meta ? " de " + P.fmtN(m.meta) : ""} ${m.rede === "yt" ? "inscritos" : "seguidores"}</span></div></div>`;
 }
 
 function telaMetas(a) {
   const ps = a?.projetos || [];
-  const todas = ps.flatMap(p => p.metas).sort((x, y) => P.progresso(y) - P.progresso(x));
+  const ref = P.iso(a?.atualizado) || new Date();
+  const todas = ps.flatMap(p => P.metasDe(p, ref)).filter(m => m.meta).sort((x, y) => P.progresso(y) - P.progresso(x));
   const vistas = new Set(), topo = todas.filter(m => !vistas.has(m.rede || "") && vistas.add(m.rede || "")).slice(0, 3);
   let h = `<h1 class="topo largo">Metas</h1>`;
   if (topo.length) {
@@ -280,9 +284,9 @@ function telaMetas(a) {
         <circle cx="113" cy="113" r="${r}" stroke="${cor}" stroke-width="18" stroke-dasharray="${c}" stroke-dashoffset="${c}" data-off="${c * (1 - Math.max(P.progresso(m), .02))}" transform="rotate(-90 113 113)" style="filter:drop-shadow(0 0 6px ${cor});transition-delay:${i * .12}s"/>`;
     }).join("");
     h += `<div class="aneis cartao"><svg width="226" height="226" role="img" aria-label="${esc(topo.map(m => m.programa + " " + Math.round(P.progresso(m) * 100) + "%").join(", "))}">${aneis}</svg>
-      <div class="lg">${topo.map(m => `<div>${m.rede ? glifo(m.rede, 18) : ""}<span class="num" style="font-size:22px">${Math.round(P.progresso(m) * 100)}%</span><span class="leg sub">${esc(m.programa)}</span></div>`).join("")}</div></div>`;
+      <div class="lg">${topo.map(m => `<div>${m.rede ? glifo(m.rede, 18) : ""}<span class="num" style="font-size:22px">${Math.round(P.progresso(m) * 100)}%</span><span class="leg sub">${esc(m.programa)} · ${esc(m.projeto)}</span></div>`).join("")}</div></div>`;
   }
-  for (const p of ps.filter(p => p.metas.length)) h += secao(p.nome) + p.metas.map(linhaMeta).join("");
+  for (const p of ps) { const l = P.metasDe(p, ref); if (l.length) h += secao(p.nome) + l.map(linhaMeta).join(""); }
   return h;
 }
 
@@ -309,7 +313,7 @@ function telaProjeto(id) {
     <div style="display:flex;gap:26px">${n(P.seguidoresProj(p), "seguidores")}${n(P.viewsProj(p), "views")}${n(p.posts.length, "vídeos")}</div>`, p.cor);
   h += secao("Redes") + fichas([p], false);
   h += `<div class="seg" style="margin-top:28px;margin-bottom:14px"><button class="${est.abaProj ? "" : "on"}" data-abaproj="0">Vídeos</button><button class="${est.abaProj ? "on" : ""}" data-abaproj="1">Metas</button></div>`;
-  h += est.abaProj ? (p.metas.length ? p.metas.map(linhaMeta).join("") : `<div class="vazio" style="min-height:20vh"><b>Sem metas</b></div>`) : grade(p, [...p.posts].reverse());
+  h += est.abaProj ? (p.metas.length ? P.metasDe(p, P.iso(est.a?.atualizado) || new Date()).map(linhaMeta).join("") : `<div class="vazio" style="min-height:20vh"><b>Sem metas</b></div>`) : grade(p, [...p.posts].reverse());
   return h;
 }
 
