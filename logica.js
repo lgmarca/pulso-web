@@ -36,6 +36,18 @@
   // [views exigidas, janela em dias] por programa.
   const EXIGE_VIEWS = { "YPP com anúncios": [10e6, 90], "Fan funding e Shopping": [3e6, 90], "Creator Rewards": [1e5, 30] };
 
+  // Exigências que o robô não mede: aparecem escritas, para a barra cheia não parecer "liberado".
+  // Regras lidas nas páginas oficiais em 24/12/2026 (fan funding e TikTok Shop: não confirmadas na página oficial).
+  const TAMBEM = {
+    "YPP com anúncios": "em vez das views, valem 4.000 h de vídeo longo em 12 meses; 2 etapas, AdSense e sem avisos; regras mudam em 01/02/2027",
+    "Fan funding e Shopping": "em vez das views, valem 3.000 h de vídeo (não confirmado na página oficial)",
+    "Creator Rewards": "vídeos com mais de 1 minuto, 18 anos ou mais e conta pessoal em dia",
+    "Estrelas": "os 500 seguidores por 30 dias seguidos, em país com Estrelas e aprovação",
+    "Assinaturas": "(ou mais de 250 espectadores que voltam) e, em 60 dias, 50 mil interações ou 180 mil minutos vistos",
+  };
+  // Valor oficial que difere do que veio dos dados.
+  const CORRIGE = { "Assinaturas": { meta: 10000, medida: "10 mil seguidores" } };
+
   // Views de UMA conta. A janela vale pela data de publicação do vídeo (a rede não dá as views por dia);
   // vídeo sem data entra na soma e a linha diz "total". views = null quando a rede não dá views.
   function viewsRede(pr, rede, dias, ref) {
@@ -60,7 +72,7 @@
     return lista.map(m => {
       const [metaViews, dias] = EXIGE_VIEWS[m.programa] || [];
       const conta = m.conta || pr.redes.find(r => r.rede === m.rede)?.conta;
-      return { ...m, projeto: pr.nome, conta, metaViews: metaViews || null, ...viewsRede(pr, m.rede, dias, ref) };
+      return { ...m, ...CORRIGE[m.programa], tambem: TAMBEM[m.programa] || null, projeto: pr.nome, conta, metaViews: metaViews || null, ...viewsRede(pr, m.rede, dias, ref) };
     });
   }
   const totalViews = a => a.projetos.reduce((s, p) => s + viewsProj(p), 0);

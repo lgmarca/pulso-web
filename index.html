@@ -274,7 +274,8 @@ function linhaMeta(m) {
     <span class="leg sub">${m.conta ? esc(m.conta) + " · " : ""}${esc(m.medida)}</span>
     ${barraMeta(m, m.atual, m.meta, m.rede === "yt" ? "inscritos" : "seguidores")}
     ${m.metaViews ? barraMeta(m, m.views, m.metaViews, nomeViews)
-      : `<span class="num" style="font-size:13px">${m.views == null ? "views não lidas" : P.fmtN(m.views) + " " + nomeViews}</span>`}</div></div>`;
+      : `<span class="num" style="font-size:13px">${m.views == null ? "views não lidas" : P.fmtN(m.views) + " " + nomeViews}</span>`}
+    ${m.tambem ? `<span class="sub" style="font-size:11px">Também: ${esc(m.tambem)}. Não medido.</span>` : ""}</div></div>`;
 }
 
 function telaMetas(a) {
