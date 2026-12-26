@@ -72,7 +72,7 @@
     return lista.map(m => {
       const [metaViews, dias] = EXIGE_VIEWS[m.programa] || [];
       const conta = m.conta || pr.redes.find(r => r.rede === m.rede)?.conta;
-      return { ...m, ...CORRIGE[m.programa], tambem: TAMBEM[m.programa] || null, projeto: pr.nome, conta, metaViews: metaViews || null, ...viewsRede(pr, m.rede, dias, ref) };
+      return { ...m, ...CORRIGE[m.programa], tambem: TAMBEM[m.programa] || null, semVideo: !pr.posts.length, projeto: pr.nome, conta, metaViews: metaViews || null, ...viewsRede(pr, m.rede, dias, ref) };
     });
   }
   const totalViews = a => a.projetos.reduce((s, p) => s + viewsProj(p), 0);

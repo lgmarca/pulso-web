@@ -240,7 +240,7 @@ function bannerProjeto(p) {
 }
 
 function grade(p, posts) {
-  if (!posts.length) return `<div class="vazio" style="min-height:30vh"><b>Nenhum vídeo</b><span class="sub">Nada com este filtro.</span></div>`;
+  if (!posts.length) return `<div class="vazio" style="min-height:30vh"><b>Nenhum vídeo</b><span class="sub">${p.posts.length ? "Nada com este filtro." : "Ainda não há vídeo lido deste canal."}</span></div>`;
   return `<div class="grade">${posts.map(post => {
     const v = P.viewsPost(post);
     return `<a class="ladrilho escuro aperta" href="#/video/${p.id}/${post.numero}" aria-label="${esc(post.titulo)}, ${P.fmtN(v)} views">${capaImg(P.capa(post), post.numero)}
@@ -274,7 +274,7 @@ function linhaMeta(m) {
     <span class="leg sub">${m.conta ? esc(m.conta) + " · " : ""}${esc(m.medida)}</span>
     ${barraMeta(m, m.atual, m.meta, m.rede === "yt" ? "inscritos" : "seguidores")}
     ${m.metaViews ? barraMeta(m, m.views, m.metaViews, nomeViews)
-      : `<span class="num" style="font-size:13px">${m.views == null ? "views não lidas" : P.fmtN(m.views) + " " + nomeViews}</span>`}
+      : `<span class="num" style="font-size:13px">${m.views == null ? (m.semVideo ? "nenhum vídeo lido ainda" : "views não lidas") : P.fmtN(m.views) + " " + nomeViews}</span>`}
     ${m.tambem ? `<span class="sub" style="font-size:11px">Também: ${esc(m.tambem)}. Não medido.</span>` : ""}</div></div>`;
 }
 
