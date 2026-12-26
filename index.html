@@ -67,11 +67,11 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .ganho{font-size:12px;font-weight:600}
 .faixa{display:flex;gap:12px;padding:14px;border-radius:18px;background:var(--cartao);margin:12px var(--m) 0;font-size:15px}
 .faixa b{display:block}.faixa i{font-style:normal;color:var(--espera);font-size:20px}
-.grafico{margin:0 var(--m);padding:16px;height:202px;display:flex;align-items:flex-end;gap:6px}
-.grafico div{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
+.grafico{margin:0 var(--m);padding:16px 10px;height:202px;display:flex;align-items:flex-end;gap:6px}
+.grafico div{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px;height:100%;justify-content:flex-end}
 .grafico i{display:block;width:100%;border-radius:6px;background:linear-gradient(var(--elevado),color-mix(in srgb,var(--elevado) 70%,var(--fundo)));height:0;transition:height .9s cubic-bezier(.3,1.3,.5,1)}
 .grafico div:last-child i{background:linear-gradient(var(--texto),color-mix(in srgb,var(--texto) 70%,var(--fundo)))}
-.grafico b{font-size:11px;font-stretch:125%}.grafico small{font-size:12px;color:var(--sub)}
+.grafico b{font-size:10px;white-space:nowrap;font-variant-numeric:tabular-nums}.grafico small{font-size:12px;color:var(--sub)}
 .cartaz{position:relative;border-radius:16px;overflow:hidden;aspect-ratio:9/16;box-shadow:inset 0 0 0 .5px rgba(255,255,255,.08)}
 .cartaz::after,.ladrilho::after,.bproj::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 50%,rgba(0,0,0,.85))}
 .cartaz .tx,.ladrilho .tx,.bproj .tx{position:absolute;left:0;right:0;bottom:0;z-index:1;padding:10px;color:#fff}
@@ -201,7 +201,7 @@ function telaResumo(a) {
   h += secao("Redes") + fichas(a.projetos, true);
   const dias = P.viewsPorDia(a, agora), max = Math.max(1, ...dias.map(d => d.views));
   h += secao("Views por dia", "9 dias") + `<div class="grafico cartao" aria-label="Views por dia, últimos 9 dias">${dias.map((d, i) =>
-    `<div>${i === dias.length - 1 ? `<b>${P.fmtCurto(d.views)}</b>` : ""}<i data-h="${Math.round(d.views / max * 140)}"></i><small>${d.dia.getDate()}</small></div>`).join("")}</div>`;
+    `<div><b>${P.fmtEixo(d.views)}</b><i data-h="${Math.round(d.views / max * 125)}"></i><small>${d.dia.getDate()}</small></div>`).join("")}</div>`;
 
   const ult = P.ultimosVideos(a);
   if (ult.length) h += secao("Últimos vídeos") + `<div class="trilho">${ult.map(i =>

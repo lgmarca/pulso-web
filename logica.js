@@ -8,6 +8,9 @@
   const fmtN = v => v == null ? "–" : v.toLocaleString("pt-BR");
   const fmtCurto = v => v >= 1000 ? (Math.round(v / 100) / 10).toLocaleString("pt-BR") + " mil" : fmtN(v);
 
+  // Número curto para caber em cima de cada barra: 950, 1,2k, 31k.
+  const fmtEixo = v => v < 1000 ? String(v) : (v < 9950 ? Math.round(v / 100) / 10 : Math.round(v / 1000)).toLocaleString("pt-BR") + "k";
+
   const iso = s => { const d = s ? new Date(s) : null; return d && !isNaN(d) ? d : null; };
 
   // Lê "13/12 20h", "11/12 21h10", "postar 13/12 21h" ou "01/12" (sem hora = meia-noite).
@@ -128,7 +131,7 @@
     return dd(d) + hora;
   }
 
-  const api = { GIST, nomeRede, fmtN, fmtCurto, iso, quando, capa, tem, viewsPost, viewsProj, seguidoresProj, semDados,
+  const api = { GIST, nomeRede, fmtN, fmtCurto, fmtEixo, iso, quando, capa, tem, viewsPost, viewsProj, seguidoresProj, semDados,
     ganho, progresso, viewsRede, metasDe, totalViews, antigo, proximos, viewsPorDia, ultimosVideos, dataCurta, diaRelativo };
   if (typeof module !== "undefined") module.exports = api; else raiz.P = api;
 })(this);
