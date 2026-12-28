@@ -93,14 +93,22 @@
     return lista.sort((x, y) => x.data - y.data || x.rede.localeCompare(y.rede)).slice(0, limite);
   }
 
-  function viewsPorDia(a, agora, dias = 9) {
-    const ref = iso(a.atualizado) || agora, soma = new Map();
-    for (const p of a.projetos) for (const post of p.posts) for (const r of Object.values(post.redes || {})) {
+  // Cada vídeo publicado, no dia em que saiu (mesma base da barra e da página do dia, para as somas baterem).
+  function publicados(a, agora) {
+    const ref = iso(a.atualizado) || agora, lista = [];
+    for (const projeto of a.projetos) for (const post of projeto.posts) for (const [rede, r] of Object.entries(post.redes || {})) {
       if (r.status !== "publicado" || r.views == null) continue;
       const d = quando(r.quando, ref);
-      if (d) { const k = +inicioDia(d); soma.set(k, (soma.get(k) || 0) + r.views); }
+      if (d) lista.push({ dia: +inicioDia(d), projeto, post, rede, views: r.views });
     }
-    const hoje = inicioDia(ref);
+    return lista;
+  }
+  const viewsDoDia = (a, agora, dia) => publicados(a, agora).filter(x => x.dia === dia).sort((x, y) => y.views - x.views);
+
+  function viewsPorDia(a, agora, dias = 9) {
+    const soma = new Map();
+    for (const x of publicados(a, agora)) soma.set(x.dia, (soma.get(x.dia) || 0) + x.views);
+    const hoje = inicioDia(iso(a.atualizado) || agora);
     return Array.from({ length: dias }, (_, i) => {
       const d = new Date(hoje); d.setDate(d.getDate() - (dias - 1 - i));
       return { dia: d, views: soma.get(+d) || 0 };
@@ -132,6 +140,6 @@
   }
 
   const api = { GIST, nomeRede, fmtN, fmtCurto, fmtEixo, iso, quando, capa, tem, viewsPost, viewsProj, seguidoresProj, semDados,
-    ganho, progresso, viewsRede, metasDe, totalViews, antigo, proximos, viewsPorDia, ultimosVideos, dataCurta, diaRelativo };
+    ganho, progresso, viewsRede, metasDe, totalViews, antigo, proximos, viewsPorDia, viewsDoDia, ultimosVideos, dataCurta, diaRelativo };
   if (typeof module !== "undefined") module.exports = api; else raiz.P = api;
 })(this);

@@ -27,6 +27,8 @@ assert.strictEqual(P.proximos(a, ref).length, 1);
 const dias = P.viewsPorDia(a, ref);
 assert.strictEqual(dias.length, 9);
 assert.strictEqual(dias[7].views, 100, "12/12 é o penúltimo dia");
+assert.strictEqual(P.viewsDoDia(a, ref, +dias[7].dia).reduce((s, x) => s + x.views, 0), dias[7].views, "página do dia bate com a barra");
+assert.strictEqual(P.viewsDoDia(a, ref, +dias[0].dia).length, 0);
 assert.strictEqual(P.fmtCurto(1651), "1,7 mil");
 assert.strictEqual(P.antigo(a, new Date(+ref + 25 * 3600e3)), true);
 console.log("ok: teste_web");
