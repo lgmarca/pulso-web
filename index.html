@@ -124,6 +124,32 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 .abas button{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:500;color:var(--sub);min-height:48px;justify-content:center}
 .abas button.on{color:var(--acao)}.abas svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .vazio{min-height:80dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:32px}
+/* calendário da aba Vídeos (calendario.js); curvas e tempos em movimento.js */
+.cabmes{display:flex;align-items:center;justify-content:space-between;padding:16px var(--m) 10px;font-size:20px}
+.cabmes button{min-width:44px;height:44px}.cabmes button[data-mes="-1"],.cabmes button[data-mes="1"]{font-size:28px;border-radius:50%;background:var(--cartao)}
+.cal{margin:0 12px;padding:10px 6px;overflow:hidden}
+.sem,.grademes{display:grid;grid-template-columns:repeat(7,1fr)}
+.sem span{text-align:center;font-size:12px;color:var(--sub);padding-bottom:6px}
+.cd{height:50px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:12px;padding:0;font-variant-numeric:tabular-nums;transition:background var(--t-dia) var(--c-dia)}
+.cd b{font-size:15px;font-weight:600}.cd span{display:flex;gap:3px;height:8px;align-items:center}.cd em{font-size:9px;font-style:normal;color:var(--sub)}
+.cd.hoje{box-shadow:inset 0 0 0 1.5px var(--acao)}
+.cd.sel{background:var(--acao);color:#fff}.cd.sel em{color:#fff}.cd.sel .bola{background:#fff;box-shadow:none}.cd.sel .bola.oca{background:none;box-shadow:inset 0 0 0 1.5px #fff}
+.bola{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--c);flex:none}
+.bola.oca{background:none;box-shadow:inset 0 0 0 1.5px var(--c)}
+.chips .bola,.ev .leg .bola,.legenda .bola{margin-right:6px}
+.resumo-mes{padding:10px var(--m) 0}
+.dia{animation:sobe var(--t-dia) var(--c-dia) both}
+.ev{display:flex;gap:12px;padding:12px;border-radius:18px;background:var(--cartao);margin:0 var(--m) 8px}
+.ev .mini{position:relative;width:54px;height:76px;border-radius:10px;overflow:hidden;flex:none;box-shadow:inset 0 0 0 2px var(--c)}.ev .mini .semcapa{font-size:18px}
+.ev .t{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.ev .t b{font-size:15px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.redes{display:flex;flex-wrap:wrap;gap:6px}
+.rd{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:600;padding:3px 8px;border-radius:99px;background:var(--elevado)}.rd{color:var(--s)}
+.nada{margin:0 var(--m);padding:22px;text-align:center;border-radius:18px;background:var(--cartao)}
+.semdata{display:flex;justify-content:space-between;width:calc(100% - 2 * var(--m));margin:20px var(--m) 10px;padding:14px;font-weight:600}
+.grademes.entra-d{animation:de-d var(--t-mes) var(--c-mes)}.grademes.entra-e{animation:de-e var(--t-mes) var(--c-mes)}
+@keyframes de-d{from{transform:translateX(60px);opacity:0}}@keyframes de-e{from{transform:translateX(-60px);opacity:0}}
+@keyframes sobe{from{transform:translateY(12px);opacity:0}}
 /* zoom da capa até a tela (View Transitions) */
 ::view-transition-group(*){animation-duration:.42s;animation-timing-function:cubic-bezier(.3,1.05,.4,1)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}::view-transition-group(*){animation:none}}
@@ -145,12 +171,14 @@ button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
   <button data-aba="ajustes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></svg>Ajustes</button>
 </nav>
 <script src="logica.js"></script>
+<script src="movimento.js"></script>
+<script src="calendario.js"></script>
 <script>
 "use strict";
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const semMov = matchMedia("(prefers-reduced-motion: reduce)").matches;
-const est = { a: null, aviso: null, aba: "resumo", projV: "", filtro: "Todos", abaProj: 0, dia: null };
+const est = { a: null, aviso: null, aba: "resumo", abaProj: 0, dia: null };
 const perfil = () => localStorage.getItem("perfil") || "lucas";
 const sufixo = () => perfil() === "fabi" ? "-fabi" : "";
 
@@ -248,18 +276,6 @@ function grade(p, posts) {
       <div class="tx"><div class="pts">${p.redes.map(r => `<i style="background:${corStatus(post.redes?.[r.rede]?.status)}"></i>`).join("")}</div>
       ${v > 0 ? `<span class="v" style="color:#fff">${P.fmtCurto(v)}</span>` : P.tem(post, "agendado") ? `<span class="leg" style="color:var(--espera);font-weight:600">agendado</span>` : ""}</div></a>`;
   }).join("")}</div>`;
-}
-
-const FILTROS = { Todos: () => true, Publicados: x => P.tem(x, "publicado"), Agendados: x => P.tem(x, "agendado"), Faltando: x => P.tem(x, "falta") };
-function telaVideos(a) {
-  const ps = (a?.projetos || []).filter(p => p.posts.length);
-  const p = ps.find(x => x.id === est.projV) || ps[0];
-  let h = `<h1 class="topo largo">Vídeos</h1>`;
-  if (ps.length > 1) h += `<div class="seg" style="margin-bottom:14px">${ps.map(x => `<button class="${x === p ? "on" : ""}" data-proj="${x.id}">${esc(x.nome)}</button>`).join("")}</div>`;
-  h += `<div class="chips">${Object.keys(FILTROS).map(f => `<button class="aperta${f === est.filtro ? " on" : ""}" data-filtro="${f}"><span>${f}</span></button>`).join("")}</div><div style="height:14px"></div>`;
-  if (p) h += grade(p, [...p.posts].reverse().filter(FILTROS[est.filtro]));
-  h += `<div class="legenda">${["publicado", "agendado", "falta"].map(s => `<span><i style="background:${corStatus(s)}"></i>${s}</span>`).join("")}</div>`;
-  return h;
 }
 
 // Uma barra por exigência (Lucas, 24/12/2026: "não são dois objetivo?"): nunca juntar inscritos e views numa %.
@@ -425,8 +441,6 @@ document.addEventListener("click", e => {
   }
   const aba = e.target.closest("[data-aba]");
   if (aba) { est.aba = aba.dataset.aba; scrollTo(0, 0); desenhar(); return; }
-  const pj = e.target.closest("[data-proj]"); if (pj) { est.projV = pj.dataset.proj; desenhar(); return; }
-  const f = e.target.closest("[data-filtro]"); if (f) { est.filtro = f.dataset.filtro; desenhar(); return; }
   const ap = e.target.closest("[data-abaproj]"); if (ap) { est.abaProj = +ap.dataset.abaproj; const c = $("#camada"); c.dataset.rota = ""; const y = c.scrollTop; rota(); c.scrollTop = y; return; }
   if (e.target.closest("#baixar")) baixar();
 });
@@ -441,7 +455,7 @@ addEventListener("hashchange", () => {
 });
 document.addEventListener("change", e => {
   if (e.target.id === "sel-tema") { localStorage.setItem("tema", e.target.value); aplicarTema(); }
-  if (e.target.id === "sel-perfil") { localStorage.setItem("perfil", e.target.value); est.a = guardado(); est.projV = ""; desenhar(); baixar(); }
+  if (e.target.id === "sel-perfil") { localStorage.setItem("perfil", e.target.value); est.a = guardado(); desenhar(); baixar(); }
 });
 function aplicarTema() {
   const t = localStorage.getItem("tema");
