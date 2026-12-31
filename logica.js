@@ -66,12 +66,13 @@
     return { views: soma, janela: dias && !semData ? dias : null };
   }
 
-  // Metas do projeto com as views da própria conta. Kwai não tem número oficial: cartão sem porcentagem.
+  // Metas do projeto com as views da própria conta. Kwai: nível Prata III (500 fãs, FAQ de nível de criador
+  // dentro do app do Kwai, print do Lucas de 31/12/2026) libera o menu de monetização.
   function metasDe(pr, ref) {
     const lista = [...pr.metas];
     const kw = pr.redes.find(r => r.rede === "kw");
     if (kw && !lista.some(m => m.rede === "kw"))
-      lista.push({ rede: "kw", conta: kw.conta, programa: "Monetização do Kwai", medida: "por convite, sem número oficial", atual: kw.seguidores, meta: null });
+      lista.push({ rede: "kw", conta: kw.conta, programa: "Nível Prata III", medida: "500 seguidores (fãs) para liberar o menu de monetização", atual: kw.seguidores, meta: 500 });
     return lista.map(m => {
       const [metaViews, dias] = EXIGE_VIEWS[m.programa] || [];
       const conta = m.conta || pr.redes.find(r => r.rede === m.rede)?.conta;

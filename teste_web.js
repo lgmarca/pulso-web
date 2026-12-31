@@ -22,7 +22,7 @@ assert.strictEqual(P.ganho(a.projetos[0].redes[0]), 6);
 assert.strictEqual(P.progresso(a.projetos[0].metas[0]), 0.75);
 assert.strictEqual(P.progresso({ atual: 10, meta: 10, views: 1, metaViews: 4 }), 0.25);
 const kw = P.metasDe({ nome: "X", redes: [{ rede: "kw", conta: "c", seguidores: 5 }], posts: [], metas: [] }, ref);
-assert.strictEqual(kw[0].meta, null); assert.strictEqual(kw[0].views, null);
+assert.strictEqual(kw[0].meta, 500); assert.strictEqual(kw[0].views, null); assert.strictEqual(P.progresso(kw[0]), 0.01);
 assert.strictEqual(P.proximos(a, ref).length, 1);
 const dias = P.viewsPorDia(a, ref);
 assert.strictEqual(dias.length, 9);
